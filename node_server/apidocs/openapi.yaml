@@ -10,7 +10,7 @@ info:
     * 書き込み系は認証必須です。Google ID トークン（Bearer、Animel から）か、nginx の Basic 認証を通過した旧 SMA 画面からのリクエストのいずれかで認証します。
     * 一覧・検索系（getAllAnimeReview / getWatchDate / getRoundRate / searchAnime）は、視聴済（status=watched）の作品だけを返します。
     * サムネイル画像は DB に入れずサーバー上のファイルとして保持し、DB にはファイル名だけを持ちます。
-  version: 1.2.0
+  version: 1.3.0
 servers:
   - url: https://pollux.hirarira.net/showMinogashiAnime/api
     description: 本番
@@ -568,7 +568,7 @@ paths:
       security:
         - googleBearer: []
         - basicAuth: []
-      description: 作品概要が未登録の場合は概要も登録します。登録するものが無い場合は、その旨の comment とともに 200 を返します。
+      description: 作品概要が未登録の場合は概要も登録します（開始チャンネルと公式サイトURLも補完します）。各話の放送日時は ProgLookup で取得した最速の放送で補完し、登録済みの話数でも日時が未設定なら補完します。登録するものが無い場合は、その旨の comment とともに 200 を返します。
       parameters:
         - $ref: '#/components/parameters/Tid'
       responses:
@@ -592,6 +592,73 @@ paths:
                   date:
                     type: string
                     format: date-time
+  /searchShoboiTitles:
+    post:
+      tags: [しょぼいカレンダー連携]
+      summary: しょぼいカレンダーのタイトル検索
+      security:
+        - googleBearer: []
+        - basicAuth: []
+      description: しょぼいカレンダーのタイトル検索（TitleMedium の Search）を中継し、候補に DB 登録済みかどうか（registered）を付けて返します。最大50件。手動登録画面の候補表示に使用します。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query:
+                  type: string
+                  description: 検索キーワード（タイトルの一部など）
+                  example: 塩対応の佐藤
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  body:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        tid:
+                          type: integer
+                          example: 8045
+                        title:
+                          type: string
+                          example: 塩対応の佐藤さんが俺にだけ甘い
+                        titleYomi:
+                          type: string
+                        firstYear:
+                          type: string
+                          example: '2026'
+                        firstMonth:
+                          type: string
+                          example: '10'
+                        firstEndYear:
+                          type: string
+                        firstEndMonth:
+                          type: string
+                        firstCh:
+                          type: string
+                          example: TOKYO MX
+                        url:
+                          type: string
+                          description: 公式サイトURL（無ければ空文字）
+                        registered:
+                          type: boolean
+                          description: DB に概要が登録済みかどうか
+        '400':
+          description: 検索キーワードが空
+        '500':
+          description: しょぼいカレンダーからの取得に失敗
   /getAnimeByStatus/{status}:
     get:
       tags: [レビュー]

@@ -143,6 +143,95 @@ class AnimeRegistError extends Error {
   }
 }
 
+// しょぼいカレンダーの json.php からタイトル情報（TitleMedium）を取得する
+// 失敗した場合は null を返す（呼び出し側でフォールバックする）
+const fetchTitleMedium = async (params) => {
+  try {
+    const url = "http://cal.syoboi.jp/json.php?Req=TitleMedium&" + new URLSearchParams(params).toString();
+    const data = await (await fetch(url)).json();
+    if(!data || !data.Titles){
+      return null;
+    }
+    return data.Titles;
+  } catch(e) {
+    console.error(e);
+    return null;
+  }
+}
+
+// TitleMedium の Links（[URL, ラベル] の配列）から公式サイトのURLを取り出す
+const pickOfficialUrl = (links) => {
+  if(!Array.isArray(links)){
+    return "";
+  }
+  for(const link of links){
+    if(Array.isArray(link) && link[1] === "公式"){
+      return link[0] || "";
+    }
+  }
+  for(const link of links){
+    if(Array.isArray(link) && link[0]){
+      return link[0];
+    }
+  }
+  return "";
+}
+
+// しょぼいカレンダーの日時文字列（JST）を Unix 時間に変換する
+const parseShoboiTime = (str) => {
+  if(!str){
+    return 0;
+  }
+  const m = require('moment').utc(str, "YYYY-MM-DD HH:mm:ss");
+  return m.isValid() ? m.unix() - 9 * 60 * 60 : 0;
+}
+
+// ProgLookup で全放送を取得し、話数ごとの最速の放送日時を返す
+// 取得できない場合は空の Map を返す
+const fetchStoryTimes = async (tid, firstYear, firstMonth) => {
+  const moment = require('moment');
+  const timeMap = new Map();
+  try {
+    let start;
+    if(firstYear && firstMonth){
+      start = `${firstYear}/${String(firstMonth).padStart(2, '0')}/01 00:00`;
+    } else {
+      start = moment().subtract(3, 'years').format("YYYY/MM/DD HH:mm");
+    }
+    const end = moment().add(40, 'days').format("YYYY/MM/DD HH:mm");
+    const query = new URLSearchParams({ Command: 'ProgLookup', TID: String(tid), Start: start, End: end });
+    const xml = await (await fetch("http://cal.syoboi.jp/db.php?" + query.toString())).text();
+    const json = parser.parse(xml);
+    const progItems = json && json.ProgLookupResponse && json.ProgLookupResponse.ProgItems
+      ? json.ProgLookupResponse.ProgItems.ProgItem : null;
+    const items = Array.isArray(progItems) ? progItems : (progItems ? [progItems] : []);
+    for(const item of items){
+      if(item.Deleted == 1){
+        continue;
+      }
+      const count = Number(item.Count);
+      if(Number.isNaN(count)){
+        continue;
+      }
+      const stTime = parseShoboiTime(item.StTime);
+      if(!stTime){
+        continue;
+      }
+      const current = timeMap.get(count);
+      if(!current || stTime < current.stTime){
+        timeMap.set(count, {
+          stTime: stTime,
+          edTime: parseShoboiTime(item.EdTime),
+          lastUpdate: parseShoboiTime(item.LastUpdate)
+        });
+      }
+    }
+  } catch(e) {
+    console.error(e);
+  }
+  return timeMap;
+}
+
 // 未登録のアニメのサブタイを取得して登録
 exports.getNoRegistStories = async (router, animeModel) => {
   router.post("/getNoRegistStories/:tid", async (req, res)=>{
@@ -181,6 +270,10 @@ exports.getNoRegistStories = async (router, animeModel) => {
         throw new AnimeRegistError(json.TitleLookupResponse.Result.Message, 4);
       }
       const titleItem = json.TitleLookupResponse.TitleItems.TitleItem;
+      // 概要の補完情報（開始チャンネル・公式リンク）と放送日時を取得する（失敗しても登録は続行する）
+      const mediumTitles = await fetchTitleMedium({ TID: String(tid) });
+      const medium = mediumTitles ? mediumTitles[String(tid)] : null;
+      const storyTimes = await fetchStoryTimes(tid, medium ? medium.FirstYear : null, medium ? medium.FirstMonth : null);
       // XMLパーサーは改行を \n に正規化するため、\r\n と \n のどちらにも対応する
       const subTitleLines = (titleItem.SubTitles || '').split(/\r\n|\r|\n/);
       for(let i in subTitleLines){
@@ -200,13 +293,14 @@ exports.getNoRegistStories = async (router, animeModel) => {
         const noRegistAnimeAbout = {
           tid: titleItem.TID,
           title: titleItem.Title,
-          chName: "",
-          url: ""
+          chName: medium ? (medium.FirstCh || "") : "",
+          url: medium ? pickOfficialUrl(medium.Links) : ""
         }
         await animeModel.about.insertAnimeAbout(noRegistAnimeAbout);
       }
       let noRegStories = [];
       let updateStories = [];
+      let timeUpdateStories = [];
       for(let i=0; i<storyList.length; i++){
         // DB上に含まれてるかチェック
         storyList[i][0] = Number(storyList[i][0])
@@ -218,6 +312,12 @@ exports.getNoRegistStories = async (router, animeModel) => {
           let noRegStory = Object.assign({}, baseStory);
           noRegStory['count'] = storyList[i][0];
           noRegStory['subTitle'] = storySubTitle;
+          const times = storyTimes.get(storyList[i][0]);
+          if(times){
+            noRegStory['stTime'] = times.stTime;
+            noRegStory['edTime'] = times.edTime;
+            noRegStory['lastUpdate'] = times.lastUpdate;
+          }
           noRegStories.push(noRegStory);
         }
         else{
@@ -231,16 +331,32 @@ exports.getNoRegistStories = async (router, animeModel) => {
               subTitle: storySubTitle
             });
           }
+          // 放送日時が未設定なら補完する
+          if(registedStory && !registedStory.stTime){
+            const times = storyTimes.get(storyList[i][0]);
+            if(times){
+              timeUpdateStories.push({
+                tid: registedStory.tid,
+                count: registedStory.count,
+                stTime: times.stTime,
+                edTime: times.edTime
+              });
+            }
+          }
         }
       }
       // 登録・更新する話数がない場合は正常系として返す
-      if(noRegStories.length == 0 && updateStories.length == 0){
+      if(noRegStories.length == 0 && updateStories.length == 0 && timeUpdateStories.length == 0){
         res_body['comment'] = '登録・更新する話数はありませんでした';
       }
       else{
         for(let i=0; i<updateStories.length; i++){
           // アニメのサブタイを更新
           await animeModel.story.updateSubTitle(updateStories[i]);
+        }
+        for(let i=0; i<timeUpdateStories.length; i++){
+          // アニメの放送日時を補完
+          await animeModel.story.updateStoryTime(timeUpdateStories[i]);
         }
         if(noRegStories.length != 0){
           res_body['regStories'] = noRegStories;
@@ -271,6 +387,53 @@ exports.getNoRegistStories = async (router, animeModel) => {
         };
         res.send(res_body);
       }
+    }
+  });
+}
+
+// しょぼいカレンダーのタイトル検索（候補に DB 登録済みかどうかを付けて返す）
+exports.searchTitles = (router, animeModel) => {
+  router.post("/searchShoboiTitles", async (req, res)=>{
+    try {
+      const params = Object.assign({}, req.query, req.body);
+      const query = (params.query === undefined || params.query === null) ? '' : String(params.query).trim();
+      if(!query){
+        res.status(400);
+        res.header('Content-Type', 'application/json');
+        res.send({status: 'ng', comment: '検索キーワードが空です'});
+        return;
+      }
+      const titles = await fetchTitleMedium({ Search: query });
+      if(titles === null){
+        res.status(500);
+        res.header('Content-Type', 'application/json');
+        res.send({status: 'ng', comment: 'しょぼいカレンダーの検索に失敗しました'});
+        return;
+      }
+      const candidates = Object.values(titles).slice(0, 50).map((t) => ({
+        tid: Number(t.TID),
+        title: t.Title || '',
+        titleYomi: t.TitleYomi || '',
+        firstYear: t.FirstYear || '',
+        firstMonth: t.FirstMonth || '',
+        firstEndYear: t.FirstEndYear || '',
+        firstEndMonth: t.FirstEndMonth || '',
+        firstCh: t.FirstCh || '',
+        url: pickOfficialUrl(t.Links),
+        registered: false
+      }));
+      const registeredList = await animeModel.about.getAnimeList(candidates.map((c) => c.tid));
+      const registeredTids = new Set(registeredList.map((r) => r.tid));
+      for(const candidate of candidates){
+        candidate.registered = registeredTids.has(candidate.tid);
+      }
+      res.header('Content-Type', 'application/json');
+      res.send({status: 'ok', body: candidates});
+    } catch(e) {
+      console.error(e);
+      res.status(500);
+      res.header('Content-Type', 'application/json');
+      res.send({status: 'ng', comment: 'しょぼいカレンダーの検索に失敗しました'});
     }
   });
 }
