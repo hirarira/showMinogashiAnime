@@ -77,6 +77,7 @@ router.post("/session", require('cors')(), auth.requireGoogleAuth, (req, res)=>{
 const writePaths = [
   '/getShoboiAnimeAnyDay',
   '/getNoRegistStories',
+  '/searchShoboiTitles',
   '/setAnimeStory',
   '/setAnimeReview',
   '/setAnimeAbout',
@@ -93,6 +94,10 @@ getShoboiAPI.getAnyDay(router, animeModel);
 // 未登録のアニメのサブタイを取得して登録
 // POST /getNoRegistStories/:tid
 getShoboiAPI.getNoRegistStories(router, animeModel);
+
+// しょぼいカレンダーのタイトル検索
+// POST /searchShoboiTitles
+getShoboiAPI.searchTitles(router, animeModel);
 
 // 全ての見逃しアニメ情報を取得
 // GET /getWeekMinogashiAnime

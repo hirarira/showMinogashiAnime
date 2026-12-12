@@ -89,6 +89,17 @@ module.exports = class{
       }
     });
   }
+  updateStoryTime(options){
+    return this.model.update({
+      stTime: options.stTime,
+      edTime: options.edTime
+    },{
+      where: {
+        tid: options.tid,
+        count: options.count
+      }
+    });
+  }
   /**
    * 指定の期間のアニメの各話を取得する
    * @param date start 
