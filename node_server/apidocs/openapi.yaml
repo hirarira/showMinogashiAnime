@@ -8,7 +8,7 @@ info:
     * `tid` はしょぼいカレンダーのタイトル ID です。
     * このドキュメントページ自体は Basic 認証で保護されていますが、API 本体の読み取りは Animel（フロントエンド）から使うため公開されています。
     * 書き込み系は認証必須です。Google ID トークン（Bearer、Animel から）か、nginx の Basic 認証を通過した旧 SMA 画面からのリクエストのいずれかで認証します。
-    * 一覧・検索系（getAllAnimeReview / getWatchDate / getRoundRate / searchAnime）は、視聴済（status=watched）の作品だけを返します。
+    * 一覧・検索系（getAllAnimeReview / getWatchDate / getRoundRate / searchAnime）は、視聴済（status=watched）または評価1点以上の作品を返します。
     * サムネイル画像は DB に入れずサーバー上のファイルとして保持し、DB にはファイル名だけを持ちます。
   version: 1.3.0
 servers:
@@ -32,7 +32,7 @@ paths:
     get:
       tags: [レビュー]
       summary: 全件のレビューを取得
-      description: レビューに作品情報（タイトル等）を結合した一覧を返します。Animel の一覧表示で使用。視聴済（status=watched）の作品のみ返します。
+      description: レビューに作品情報（タイトル等）を結合した一覧を返します。Animel の一覧表示で使用。視聴済（status=watched）または評価1点以上の作品のみ返します。
       responses:
         '200':
           description: OK
@@ -52,7 +52,7 @@ paths:
     get:
       tags: [レビュー]
       summary: タイトル部分一致でアニメを検索
-      description: タイトルに検索文字列を含むアニメを、レビューと結合した形式（getAllAnimeReview と同じ）で新しい順に返します。視聴済（status=watched）の作品のみが対象です。クエリは2文字以上必須。件数はデフォルト50件、最大200件です。クエリ内の % _ \ はリテラルとして扱います。
+      description: タイトルに検索文字列を含むアニメを、レビューと結合した形式（getAllAnimeReview と同じ）で新しい順に返します。視聴済（status=watched）または評価1点以上の作品が対象です。クエリは2文字以上必須。件数はデフォルト50件、最大200件です。クエリ内の % _ \ はリテラルとして扱います。
       parameters:
         - name: query
           in: path
@@ -179,7 +179,7 @@ paths:
     get:
       tags: [レビュー]
       summary: 視聴日に一致するレビューを取得
-      description: watchDate に対して部分一致（LIKE）で検索します。視聴済（status=watched）の作品のみ返します。`2025` や `2025/11` のような指定ができます。
+      description: watchDate に対して部分一致（LIKE）で検索します。視聴済（status=watched）または評価1点以上の作品のみ返します。`2025` や `2025/11` のような指定ができます。
       parameters:
         - name: watchDate
           in: path
@@ -206,7 +206,7 @@ paths:
     get:
       tags: [レビュー]
       summary: 評価（rate）の範囲でレビューを取得
-      description: パスの順番は「上限／下限」です（内部では lowLimit〜highLimit の BETWEEN 検索）。視聴済（status=watched）の作品のみ返します。
+      description: パスの順番は「上限／下限」です（内部では lowLimit〜highLimit の BETWEEN 検索）。視聴済（status=watched）または評価1点以上の作品のみ返します。
       parameters:
         - name: highLimit
           in: path

@@ -36,11 +36,12 @@ function mergeAnimeInfo(animeAboutList, reviewList) {
   }
 }
 
-// 公開側の一覧・検索では視聴済（watched）の作品だけを返す。
+// 公開側の一覧・検索では、視聴済（watched）の作品と、評価が付いている（1点以上）作品を返す。
+// 2クール作品の前半だけ評価済みでステータスが視聴中のまま、といった作品を一覧から落とさないため。
 // 個別取得（getAnimeReview）とステータス別取得（getAnimeByStatus）は管理画面でも使うため対象外。
 function onlyWatched(animeList) {
   return animeList.filter((anime)=>{
-    return anime.status === 'watched';
+    return anime.status === 'watched' || Number(anime.rate) >= 1;
   });
 }
 
