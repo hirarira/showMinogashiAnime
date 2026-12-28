@@ -10,7 +10,7 @@ info:
     * 書き込み系は認証必須です。Google ID トークン（Bearer、Animel から）か、nginx の Basic 認証を通過した旧 SMA 画面からのリクエストのいずれかで認証します。
     * 一覧・検索系（getAllAnimeReview / getWatchDate / getRoundRate / searchAnime）は、視聴済（status=watched）または評価1点以上の作品を返します。
     * サムネイル画像は DB に入れずサーバー上のファイルとして保持し、DB にはファイル名だけを持ちます。
-  version: 1.3.0
+  version: 1.4.0
 servers:
   - url: https://pollux.hirarira.net/showMinogashiAnime/api
     description: 本番
@@ -483,6 +483,12 @@ paths:
                   type: string
                 publicURL:
                   type: string
+                summaryUrl:
+                  type: string
+                  description: Muse 要約ページの URL
+                sourceUrl:
+                  type: string
+                  description: 感想一覧（原リスト）ページの URL
           application/x-www-form-urlencoded:
             schema:
               type: object
@@ -494,6 +500,10 @@ paths:
                 characterURL:
                   type: string
                 publicURL:
+                  type: string
+                summaryUrl:
+                  type: string
+                sourceUrl:
                   type: string
       responses:
         '200':
@@ -837,6 +847,14 @@ components:
           type: string
           nullable: true
           description: サムネイルのファイル名（実ファイルはサーバー上に保持。配信URLはレビュー結合形の thumbnail を参照）
+        summaryUrl:
+          type: string
+          nullable: true
+          description: Muse 要約ページの URL（未登録なら null）
+        sourceUrl:
+          type: string
+          nullable: true
+          description: 感想一覧（原リスト）ページの URL（未登録なら null）
     AnimeStory:
       type: object
       properties:
@@ -913,6 +931,14 @@ components:
           type: string
           nullable: true
           description: サムネイル画像の配信URL（未登録なら null）
+        summaryUrl:
+          type: string
+          nullable: true
+          description: Muse 要約ページの URL（未登録なら null）
+        sourceUrl:
+          type: string
+          nullable: true
+          description: 感想一覧（原リスト）ページの URL（未登録なら null）
     StoryWithAbout:
       type: object
       description: 話数情報に作品情報を結合したもの（getAnimeAnyDay 系では limitSecond も付与）
@@ -948,6 +974,12 @@ components:
           type: string
         publicURL:
           type: string
+        summaryUrl:
+          type: string
+          nullable: true
+        sourceUrl:
+          type: string
+          nullable: true
         limitSecond:
           type: integer
           description: 放送開始までの秒数（getAnimeAnyDay / getNowAnime のみ）
