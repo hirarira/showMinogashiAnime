@@ -79,13 +79,15 @@ const writePaths = [
   '/getNoRegistStories',
   '/searchShoboiTitles',
   '/setAnimeStory',
-  '/setAnimeReview',
   '/setAnimeAbout',
   '/setAnimeStatus',
   '/setAnimeThumbnail',
   '/deleteAnimeThumbnail'
 ];
 router.use(writePaths, require('cors')(), auth.requireWriteAuth);
+
+// レビュー更新だけは Muse 専用トークンも受け付ける別認証を使う
+router.use('/setAnimeReview', require('cors')(), auth.requireReviewWriteAuth);
 
 // しょぼいカレンダーより任意の日付の見るアニメを取得
 // POST /getShoboiAnimeAnyDay/

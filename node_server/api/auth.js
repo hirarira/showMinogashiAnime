@@ -158,3 +158,37 @@ exports.requireWriteAuth = (req, res, next) => {
   }
   return exports.requireBearerAuth(req, res, next);
 };
+
+// Muse 専用トークン認証。
+// 自動処理（Muse）からのレビュー更新だけを通すための固定トークンで、
+// 環境変数 ANIME_CLAUDE_TOKEN に設定した値と X-Muse-Token ヘッダーを照合する。
+// 環境変数が未設定・空の場合は常に不一致（この認証は無効）。
+// 無効化したいときは環境変数を空にしてサーバーを再起動するだけでよい。
+const claudeToken = process.env.ANIME_CLAUDE_TOKEN || '';
+
+function verifyClaudeToken(token) {
+  if (!claudeToken || typeof token !== 'string' || token.length === 0) {
+    return false;
+  }
+  const given = Buffer.from(token);
+  const expected = Buffer.from(claudeToken);
+  if (given.length !== expected.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(given, expected);
+}
+
+exports.verifyClaudeToken = verifyClaudeToken;
+
+// レビュー更新（POST /setAnimeReview）専用の認証。
+// Muse 専用トークンが通れば通過し、通らなければ既存の書き込み認証
+// （Bearer / 印ヘッダー）にそのままフォールバックする。
+// トークンが効くのはこのミドルウェアを付けたエンドポイントだけであり、
+// 他の書き込み系エンドポイントではトークンを認めない。
+exports.requireReviewWriteAuth = (req, res, next) => {
+  if (verifyClaudeToken(req.headers['x-claude-token'])) {
+    req.authMethod = 'claude-token';
+    return next();
+  }
+  return exports.requireWriteAuth(req, res, next);
+};
