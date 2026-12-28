@@ -14,7 +14,9 @@ module.exports = class{
       hashTag: Sequelize.TEXT,
       characterURL: Sequelize.TEXT,
       publicURL: Sequelize.TEXT,
-      thumbnail: Sequelize.STRING
+      thumbnail: Sequelize.STRING,
+      summaryUrl: Sequelize.TEXT,
+      sourceUrl: Sequelize.TEXT
     }, {
       // モデル名をそのままテーブル名として使う
       freezeTableName: true,
@@ -62,7 +64,9 @@ module.exports = class{
     return this.model.update({
       hashTag: options.hashTag,
       characterURL: options.characterURL,
-      publicURL: options.publicURL
+      publicURL: options.publicURL,
+      summaryUrl: options.summaryUrl,
+      sourceUrl: options.sourceUrl
     },{
       where: {
         tid: options.tid

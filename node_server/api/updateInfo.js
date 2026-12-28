@@ -71,7 +71,9 @@ exports.setAbout = (router, animeModel) => {
       tid: req.body.tid,
       hashTag: req.body.hashTag,
       characterURL: req.body.characterURL,
-      publicURL: req.body.publicURL
+      publicURL: req.body.publicURL,
+      summaryUrl: req.body.summaryUrl,
+      sourceUrl: req.body.sourceUrl
     };
     res.header('Content-Type', 'application/json');
     animeModel.about.updateAnimeAbout(options)
