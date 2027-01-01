@@ -11,6 +11,9 @@ function toThumbnailUrl(thumbnail){
   return thumbnailBase + thumbnail;
 }
 
+// 他エンドポイント（getNewRate.js）からも同じ変換を使うため公開する
+exports.toThumbnailUrl = toThumbnailUrl;
+
 function mergeAnimeInfo(animeAboutList, reviewList) {
   try {
     let animeList = [];

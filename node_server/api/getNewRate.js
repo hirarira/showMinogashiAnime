@@ -1,6 +1,7 @@
 "use strict";
 const cors = require('cors');
 const { QueryTypes } = require('sequelize');
+const { toThumbnailUrl } = require('./getReview');
 
 // 新評価（newRate）の一覧を返す読み取り専用エンドポイント
 // 既存の Sequelize モデル定義には newRate を含めていないため、レスポンス形式を
@@ -13,12 +14,17 @@ exports.getNewRateList = (router, animeModel) => {
       const rows = await sequelize.query(
         "SELECT r.tid AS tid, a.title AS title, r.watchDate AS watchDate, " +
         "r.rate AS rate, r.newRate AS newRate, r.status AS status, " +
-        "r.comment AS comment, a.publicURL AS publicURL " +
+        "r.comment AS comment, a.publicURL AS publicURL, a.thumbnail AS thumbnail " +
         "FROM animeReview r " +
         "INNER JOIN anime a ON a.tid = r.tid " +
         "ORDER BY r.tid ASC",
         { type: QueryTypes.SELECT }
       );
+      // サムネイルはDBにファイル名だけを持つので、現行エンドポイント（getReview.js）と
+      // 同じ変換で配信URLを組み立てる（ファイル名が無い行は null のまま）
+      rows.forEach((row)=>{
+        row.thumbnail = toThumbnailUrl(row.thumbnail);
+      });
       res.send({
         status: 'ok',
         body: rows
