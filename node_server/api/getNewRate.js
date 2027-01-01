@@ -32,3 +32,60 @@ exports.getNewRateList = (router, animeModel) => {
     }
   });
 }
+
+// 新評価（newRate）を1件更新する書き込みエンドポイント
+// 認証は api.js 側で既存の書き込み系と同じ requireWriteAuth を付ける
+// （Google ID トークン／セッショントークンの Bearer、または nginx Basic 認証の印ヘッダー）。
+// 更新するのは animeReview.newRate カラムだけで、rate など他のカラムには一切触らない。
+// POST /setNewRate {tid, newRate}
+// newRate は -1（評価不能）/ 0（未評価）/ 1〜100 の整数のみ許可する。
+exports.setNewRate = (router, animeModel) => {
+  router.post("/setNewRate", async (req, res)=>{
+    res.header('Content-Type', 'application/json');
+    try {
+      const body = req.body || {};
+      if (body.tid == null || body.newRate == null) {
+        res.status(400);
+        res.send({ status: 'ng', body: 'invalid params' });
+        return;
+      }
+      const tid = Number(body.tid);
+      const newRate = Number(body.newRate);
+      if (!Number.isInteger(tid) || tid <= 0) {
+        res.status(400);
+        res.send({ status: 'ng', body: 'invalid tid' });
+        return;
+      }
+      if (!Number.isInteger(newRate) || newRate < -1 || newRate > 100) {
+        res.status(400);
+        res.send({ status: 'ng', body: 'invalid newRate' });
+        return;
+      }
+      const sequelize = animeModel.review.model.sequelize;
+      const exists = await sequelize.query(
+        "SELECT tid FROM animeReview WHERE tid = ?",
+        { replacements: [tid], type: QueryTypes.SELECT }
+      );
+      if (exists.length === 0) {
+        res.status(404);
+        res.send({ status: 'ng', body: 'animeReview not found' });
+        return;
+      }
+      await sequelize.query(
+        "UPDATE animeReview SET newRate = ? WHERE tid = ?",
+        { replacements: [newRate, tid], type: QueryTypes.UPDATE }
+      );
+      res.send({
+        status: 'ok',
+        body: { tid: tid, newRate: newRate }
+      });
+    } catch(e) {
+      console.error(e);
+      res.status(500);
+      res.send({
+        status: 'ng',
+        body: 'setNewRate failed'
+      });
+    }
+  });
+}
