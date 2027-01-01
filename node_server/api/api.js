@@ -18,6 +18,7 @@ const auth = require('./auth');
 const getMinogashi = require('./getMinogashiAnime');
 const getShoboiAPI = require('./getShoboiAPI');
 const getReview = require('./getReview');
+const getNewRate = require('./getNewRate');
 const getInfo = require('./getInfo');
 const updateInfo = require('./updateInfo');
 
@@ -81,6 +82,7 @@ const writePaths = [
   '/setAnimeStory',
   '/setAnimeAbout',
   '/setAnimeStatus',
+  '/setNewRate',
   '/setAnimeThumbnail',
   '/deleteAnimeThumbnail'
 ];
@@ -128,6 +130,14 @@ getReview.search(router, animeModel);
 // 全件のレビューを返す
 // GET /getAllAnimeReview
 getReview.getAll(router, animeModel);
+
+// 新評価（newRate）の一覧を返す（読み取り専用）
+// GET /getNewRateList
+getNewRate.getNewRateList(router, animeModel);
+
+// 新評価（newRate）を更新（認証は writePaths 側の requireWriteAuth）
+// POST /setNewRate
+getNewRate.setNewRate(router, animeModel);
 
 // 特定の視聴ステータスのアニメを取得する
 // GET /getAnimeByStatus/:status
