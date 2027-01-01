@@ -12,7 +12,8 @@ exports.getNewRateList = (router, animeModel) => {
       const sequelize = animeModel.review.model.sequelize;
       const rows = await sequelize.query(
         "SELECT r.tid AS tid, a.title AS title, r.watchDate AS watchDate, " +
-        "r.rate AS rate, r.newRate AS newRate, r.status AS status " +
+        "r.rate AS rate, r.newRate AS newRate, r.status AS status, " +
+        "r.comment AS comment, a.publicURL AS publicURL " +
         "FROM animeReview r " +
         "INNER JOIN anime a ON a.tid = r.tid " +
         "ORDER BY r.tid ASC",
